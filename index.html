@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gerador de senhas</title>
+<meta name="claude:search" content="Gerador de senhas aleatórias e fortes, com tamanho ajustável, medidor de força e verificador de senhas com tempo estimado para quebrar. Roda no navegador, sem enviar nada. Também conhecido como password generator.">
+<style>
+  :root {
+    --bg: #f4f6f5;
+    --card: #ffffff;
+    --text: #1f2933;
+    --muted: #5f6b76;
+    --line: #d9e0dd;
+    --accent: #15803d;
+    --accent-text: #ffffff;
+    --accent-soft: #e7f5ec;
+    --weak: #b91c1c;
+    --medium: #b45309;
+    --strong: #15803d;
+    --best: #065f46;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111815;
+      --card: #1a2420;
+      --text: #e6efe9;
+      --muted: #a3b1a9;
+      --line: #2e3d36;
+      --accent: #34d399;
+      --accent-text: #052e1c;
+      --accent-soft: #1f3a2f;
+      --weak: #f87171;
+      --medium: #fbbf24;
+      --strong: #4ade80;
+      --best: #6ee7b7;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body {
+    min-height: 100%;
+    margin: 0;
+    display: flex;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { width: min(520px, calc(100% - 2rem)); margin: auto; padding: 2rem 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.75rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  }
+  h1 { margin: 0; font-size: 1.5rem; }
+  .intro { margin: 0.25rem 0 1.5rem; color: var(--muted); font-size: 0.95rem; }
+  .section-title { margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+  .password-box {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.6rem 0.6rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+  }
+  #password {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.05rem;
+    word-break: break-all;
+    user-select: all;
+  }
+  .meter { margin-top: 1rem; }
+  .meter-head { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; margin-bottom: 0.4rem; }
+  .meter-track { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  #meter-fill { height: 100%; width: 0; border-radius: 999px; transition: width 0.3s ease, background-color 0.3s ease; }
+  .field { margin-top: 1.5rem; }
+  .field-head { display: flex; justify-content: space-between; font-size: 0.95rem; }
+  input[type="range"] { width: 100%; margin: 0.5rem 0 0; accent-color: var(--accent); }
+  .btn {
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.7rem 1.1rem;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .btn:hover { background: var(--accent-soft); }
+  .btn.primary { display: block; width: 100%; margin-top: 1.25rem; background: var(--accent); color: var(--accent-text); }
+  .btn.primary:hover { background: var(--accent); filter: brightness(1.08); }
+  .btn.small { padding: 0.45rem 0.8rem; font-size: 0.9rem; white-space: nowrap; }
+  .btn:focus-visible, #check-input:focus-visible, input[type="range"]:focus-visible {
+    outline: 3px solid var(--accent-soft);
+    outline-offset: 2px;
+  }
+  .hint { margin: 0.5rem 0 0; text-align: center; font-size: 0.8rem; color: var(--muted); }
+  #status { min-height: 1.25rem; margin-top: 0.25rem; text-align: center; font-size: 0.85rem; color: var(--muted); }
+  .divider { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+  .check-row { display: flex; gap: 0.5rem; }
+  #check-input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 0.6rem 0.8rem;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  #check-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .counters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; margin: 1rem 0; }
+  .counter { background: var(--bg); border-radius: 10px; padding: 0.5rem 0.25rem; text-align: center; }
+  .counter b { display: block; font-size: 1.15rem; }
+  .counter span { font-size: 0.75rem; color: var(--muted); }
+  .result { margin: 0.3rem 0; font-size: 0.95rem; }
+  .checklist { margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+  .checklist li { position: relative; padding: 0.2rem 0 0.2rem 1.5rem; }
+  .checklist li::before { position: absolute; left: 0; font-weight: 700; }
+  .checklist li.ok::before { content: "✓"; color: var(--strong); }
+  .checklist li.fail::before { content: "✗"; color: var(--weak); }
+  .checklist li.fail { color: var(--muted); }
+  .footer { margin: 1.25rem 0 0; font-size: 0.8rem; color: var(--muted); text-align: center; }
+  @media (max-width: 480px) {
+    .card { padding: 1.25rem; }
+    .counters { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Gerador de senhas</h1>
+    <p class="intro">Crie senhas aleatórias e fortes. Tudo é feito no seu navegador.</p>
+
+    <div class="section-title">Sua senha</div>
+    <div class="password-box">
+      <div id="password"></div>
+      <button class="btn small" id="copy" type="button">Copiar</button>
+    </div>
+
+    <div class="meter">
+      <div class="meter-head"><span>Força</span><strong id="meter-label">—</strong></div>
+      <div class="meter-track"><div id="meter-fill"></div></div>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="length">Tamanho</label>
+        <strong id="length-value">20 caracteres</strong>
+      </div>
+      <input id="length" type="range" min="8" max="75" value="20">
+    </div>
+
+    <button class="btn primary" id="generate" type="button">Gerar nova senha</button>
+    <p class="hint">Atalho: tecla Espaço</p>
+    <div id="status" role="status"></div>
+
+    <hr class="divider">
+
+    <h2 class="section-title" id="check-title">Verificar uma senha</h2>
+    <div class="check-row">
+      <input id="check-input" type="password" autocomplete="off" spellcheck="false" placeholder="Digite ou cole a senha" aria-labelledby="check-title">
+      <button class="btn small" id="toggle-check" type="button" aria-pressed="false">Mostrar</button>
+    </div>
+
+    <div class="counters">
+      <div class="counter"><b id="c-total">0</b><span>caracteres</span></div>
+      <div class="counter"><b id="c-upper">0</b><span>maiúsculas</span></div>
+      <div class="counter"><b id="c-lower">0</b><span>minúsculas</span></div>
+      <div class="counter"><b id="c-digits">0</b><span>números</span></div>
+      <div class="counter"><b id="c-symbols">0</b><span>símbolos</span></div>
+    </div>
+
+    <p class="result">Nível: <strong id="check-level">—</strong></p>
+    <p class="result">Tempo estimado para quebrar: <strong id="check-time">—</strong></p>
+    <ul class="checklist" id="check-list"></ul>
+
+    <p class="footer">Nenhuma senha é enviada para servidores.</p>
+  </div>
+</main>
+
+<script>
+  const LOWER = "abcdefghijklmnopqrstuvwxyz";
+  const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const NUMBERS = "0123456789";
+  const SYMBOLS = "~!@#$%^&*+._:";
+  const CHARSET = LOWER + UPPER + NUMBERS + SYMBOLS;
+  const GUESSES_PER_SECOND = 1e10; // ataque offline rápido, com GPU
+
+  const LEVELS = [
+    { max: 50, label: "Fraca", color: "var(--weak)" },
+    { max: 80, label: "Média", color: "var(--medium)" },
+    { max: 110, label: "Forte", color: "var(--strong)" },
+    { max: Infinity, label: "Muito forte", color: "var(--best)" },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const passwordEl = $("password");
+  const copyBtn = $("copy");
+  const generateBtn = $("generate");
+  const statusEl = $("status");
+  const meterFill = $("meter-fill");
+  const meterLabel = $("meter-label");
+  const lengthInput = $("length");
+  const lengthValue = $("length-value");
+  const checkInput = $("check-input");
+  const toggleCheck = $("toggle-check");
+  const cTotal = $("c-total");
+  const cUpper = $("c-upper");
+  const cLower = $("c-lower");
+  const cDigits = $("c-digits");
+  const cSymbols = $("c-symbols");
+  const checkLevel = $("check-level");
+  const checkTime = $("check-time");
+  const checkList = $("check-list");
+
+  let passwordLength = 20;
+  let current = "";
+
+  // Inteiro aleatório seguro entre 0 e max-1, sem viés
+  function randomInt(max) {
+    const range = 0x100000000;
+    const limit = range - (range % max);
+    const buf = new Uint32Array(1);
+    let n;
+    do {
+      crypto.getRandomValues(buf);
+      n = buf[0];
+    } while (n >= limit);
+    return n % max;
+  }
+
+  // Caracteres distintos, sem repetição
+  function generatePassword(length) {
+    const pool = CHARSET.split("");
+    let password = "";
+    for (let i = 0; i < length; i++) {
+      const j = i + randomInt(pool.length - i);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+      password += pool[i];
+    }
+    return password;
+  }
+
+  // Estimativa de entropia pelas classes de caracteres presentes (igual para senha gerada e verificada)
+  function estimateBits(pwd) {
+    const pool =
+      (/[a-z]/.test(pwd) ? 26 : 0) +
+      (/[A-Z]/.test(pwd) ? 26 : 0) +
+      (/[0-9]/.test(pwd) ? 10 : 0) +
+      (/[^A-Za-z0-9]/.test(pwd) ? 32 : 0);
+    return pwd.length * Math.log2(pool || 1);
+  }
+
+  function levelFor(bits) {
+    return LEVELS.find((level) => bits < level.max);
+  }
+
+  function showStrength(bits) {
+    const level = levelFor(bits);
+    meterFill.style.width = Math.min(bits / 128, 1) * 100 + "%";
+    meterFill.style.background = level.color;
+    meterLabel.textContent = `${level.label} · ${Math.round(bits)} bits`;
+  }
+
+  // Converte segundos em texto legível
+  function formatTime(seconds) {
+    const years = seconds / 31536000;
+    if (years > 13.8e9) return "mais que a idade do universo";
+    if (seconds < 1) return "menos de 1 segundo";
+    let text;
+    if (years >= 1e9) text = `${(years / 1e9).toFixed(1)} bilhões de anos`;
+    else if (years >= 1e6) text = `${(years / 1e6).toFixed(1)} milhões de anos`;
+    else if (years >= 1) text = plural(Math.round(years), "ano", "anos");
+    else if (seconds >= 86400) text = plural(Math.round(seconds / 86400), "dia", "dias");
+    else if (seconds >= 3600) text = plural(Math.round(seconds / 3600), "hora", "horas");
+    else if (seconds >= 60) text = plural(Math.round(seconds / 60), "minuto", "minutos");
+    else text = plural(Math.round(seconds), "segundo", "segundos");
+    return "cerca de " + text;
+  }
+
+  function plural(n, one, many) {
+    return `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
+  }
+
+  function analyzePassword(pwd) {
+    const total = pwd.length;
+    const upper = (pwd.match(/[A-Z]/g) || []).length;
+    const lower = (pwd.match(/[a-z]/g) || []).length;
+    const digits = (pwd.match(/[0-9]/g) || []).length;
+    const symbols = (pwd.match(/[^A-Za-z0-9]/g) || []).length;
+
+    cTotal.textContent = total;
+    cUpper.textContent = upper;
+    cLower.textContent = lower;
+    cDigits.textContent = digits;
+    cSymbols.textContent = symbols;
+
+    if (!total) {
+      checkLevel.textContent = "—";
+      checkLevel.style.color = "";
+      checkTime.textContent = "—";
+      checkList.replaceChildren();
+      return;
+    }
+
+    // Mesma estimativa usada no medidor
+    const bits = estimateBits(pwd);
+    const level = levelFor(bits);
+    checkLevel.textContent = `${level.label} · ${Math.round(bits)} bits`;
+    checkLevel.style.color = level.color;
+    checkTime.textContent = formatTime(Math.pow(2, bits - 1) / GUESSES_PER_SECOND);
+
+    const checks = [
+      [total >= 12, "Pelo menos 12 caracteres"],
+      [upper > 0 && lower > 0, "Letras maiúsculas e minúsculas"],
+      [digits > 0, "Pelo menos um número"],
+      [symbols > 0, "Pelo menos um símbolo"],
+    ];
+    checkList.replaceChildren(...checks.map(([ok, text]) => {
+      const li = document.createElement("li");
+      li.className = ok ? "ok" : "fail";
+      li.textContent = text;
+      return li;
+    }));
+  }
+
+  function generate() {
+    current = generatePassword(passwordLength);
+    passwordEl.textContent = current;
+    checkInput.value = current;
+    statusEl.textContent = "";
+    showStrength(estimateBits(current));
+    analyzePassword(current);
+  }
+
+  async function copyPassword() {
+    if (!current) return;
+    try {
+      await navigator.clipboard.writeText(current);
+      copyBtn.textContent = "Copiado!";
+      setTimeout(() => (copyBtn.textContent = "Copiar"), 1500);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(passwordEl);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      statusEl.textContent = "Não foi possível copiar. Use Ctrl+C para copiar a senha selecionada.";
+    }
+  }
+
+  generateBtn.addEventListener("click", generate);
+  copyBtn.addEventListener("click", copyPassword);
+  passwordEl.addEventListener("click", copyPassword);
+
+  lengthInput.addEventListener("input", () => {
+    passwordLength = Number(lengthInput.value);
+    lengthValue.textContent = `${passwordLength} caracteres`;
+  });
+  lengthInput.addEventListener("change", generate);
+
+  checkInput.addEventListener("input", () => analyzePassword(checkInput.value));
+
+  toggleCheck.addEventListener("click", () => {
+    const showing = checkInput.type === "text";
+    checkInput.type = showing ? "password" : "text";
+    toggleCheck.textContent = showing ? "Mostrar" : "Ocultar";
+    toggleCheck.setAttribute("aria-pressed", String(!showing));
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target === document.body && e.code === "Space") {
+      e.preventDefault();
+      generate();
+    }
+  });
+
+  generate();
+</script>
+</body>
+</html>
